@@ -13,6 +13,7 @@ One-page cheat sheet for common goenv commands. Perfect for printing or quick lo
 | **Set project version** | `goenv use 1.25.2` | Creates `.go-version` file |
 | **Set global version** | `goenv use 1.25.2 --global` | Sets default for all projects |
 | **Check active version** | `goenv current` | Shows version and source |
+| **Control automatic switching** | `goenv auto off go.mod` | Ignore `go.mod`; use `goenv auto on go.mod` to restore |
 | **Check installation status** | `goenv status` | 🆕 Quick health overview |
 | **List installed** | `goenv list` | Includes `*` for active |
 | **List available** | `goenv list --remote` | All versions from golang.org |
@@ -92,6 +93,23 @@ goenv list --remote --stable
 # JSON output (automation)
 goenv list --json
 ```
+
+## Automatic Version Switching
+
+```bash
+goenv auto                                # Show current settings (all on by default)
+goenv auto off go.mod                      # Ignore go.mod, including toolchain
+goenv auto off .go-version .tool-versions  # Disable selected project-file sources
+goenv auto off --all                       # Use shell override, global, or system Go
+goenv auto on -a                           # Restore all automatic sources
+goenv auto off                             # Select sources from an interactive menu
+```
+
+Settings persist across shells in `$GOENV_ROOT/auto.json`. Changes apply on the
+next version lookup; no shell restart or rehash is needed. Disabled sources are
+skipped in parent directories too. Explicit `GOENV_VERSION` overrides still work.
+See [Controlling Automatic Switching](user-guide/HOW_IT_WORKS.md#controlling-automatic-switching)
+for details.
 
 ## Version Usage Analysis (🆕)
 

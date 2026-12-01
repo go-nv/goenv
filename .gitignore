@@ -37,3 +37,4 @@ sbom*.json
 
 .goenv/*
 .github/issues/*
+__debug_bin*
