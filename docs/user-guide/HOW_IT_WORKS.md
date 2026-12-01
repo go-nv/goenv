@@ -119,8 +119,9 @@ goenv auto on go.mod                        # Re-enable just go.mod
 goenv auto off                              # Open a selection menu
 ```
 
-The menu shows current settings and accepts multiple numbers separated by spaces
-or commas, or `all`. An empty selection cancels without changing settings.
+The menu shows current settings and preselects sources whose state would change.
+Use ↑/↓ or j/k to move, space to toggle, and `a` to toggle all sources.
+Press Enter to confirm the checked sources, or Esc/q to cancel without changes.
 For scripts and non-interactive terminals, specify source names or `--all`.
 
 Settings are saved in `$GOENV_ROOT/auto.json` (default `~/.goenv/auto.json`),
