@@ -47,7 +47,13 @@ func (m *Manager) UnsetLocalVersion() error {
 // 1. .go-version (goenv-specific)
 // 2. .tool-versions (asdf-compatible)
 // 3. go.mod (Go toolchain directive)
+//
+// Sources disabled by "goenv auto off" are skipped.
 func (m *Manager) FindVersionFile(targetDir string) (string, error) {
+	settings, err := m.config.ReadAutoSettings()
+	if err != nil {
+		return "", err
+	}
 	var searchDir string
 
 	if targetDir != "" {
@@ -67,32 +73,28 @@ func (m *Manager) FindVersionFile(targetDir string) (string, error) {
 
 	localFile := m.config.LocalVersionFile()
 
-	// Walk up the directory tree
-	currentDir := searchDir
-	for {
-		// Check for .go-version file (highest priority)
-		versionFile := filepath.Join(currentDir, localFile)
-		if utils.PathExists(versionFile) {
-			return versionFile, nil
+	candidates := []string{localFile, config.ToolVersionsFileName, config.GoModFileName}
+	walk := func(startDir string) string {
+		currentDir := startDir
+		for {
+			for _, name := range candidates {
+				if !settings.Enabled(name) {
+					continue
+				}
+				if path := filepath.Join(currentDir, name); utils.PathExists(path) {
+					return path
+				}
+			}
+			parent := filepath.Dir(currentDir)
+			if parent == currentDir {
+				return ""
+			}
+			currentDir = parent
 		}
+	}
 
-		// Check for .tool-versions (asdf-compatible)
-		toolVersionsFile := filepath.Join(currentDir, config.ToolVersionsFileName)
-		if utils.PathExists(toolVersionsFile) {
-			return toolVersionsFile, nil
-		}
-
-		// Check for go.mod (always enabled)
-		gomodFile := filepath.Join(currentDir, config.GoModFileName)
-		if utils.PathExists(gomodFile) {
-			return gomodFile, nil
-		}
-
-		parent := filepath.Dir(currentDir)
-		if parent == currentDir {
-			break // Reached filesystem root
-		}
-		currentDir = parent
+	if found := walk(searchDir); found != "" {
+		return found, nil
 	}
 
 	// If target directory was specified and no file found, return error
@@ -104,25 +106,8 @@ func (m *Manager) FindVersionFile(targetDir string) (string, error) {
 	if m.env.GetDir() != "" {
 		pwdDir, err := os.Getwd()
 		if err == nil && pwdDir != searchDir {
-			// Search from PWD
-			currentDir := pwdDir
-			for {
-				versionFile := filepath.Join(currentDir, localFile)
-				if utils.PathExists(versionFile) {
-					return versionFile, nil
-				}
-
-				// Check for go.mod (always enabled)
-				gomodFile := filepath.Join(currentDir, config.GoModFileName)
-				if utils.PathExists(gomodFile) {
-					return gomodFile, nil
-				}
-
-				parent := filepath.Dir(currentDir)
-				if parent == currentDir {
-					break
-				}
-				currentDir = parent
+			if found := walk(pwdDir); found != "" {
+				return found, nil
 			}
 		}
 	}
@@ -182,7 +167,10 @@ func (m *Manager) GetCurrentVersion() (string, string, error) {
 
 	// Check for local version file (including go.mod if enabled)
 	localFile, err := m.FindVersionFile("")
-	if err == nil && localFile != "" {
+	if err != nil {
+		return "", "", err
+	}
+	if localFile != "" {
 		// Read version from the found file
 		version, err := m.ReadVersionFile(localFile)
 		if err == nil && version != "" {

@@ -83,13 +83,13 @@ reading it from the following sources, in this order:
    the [`goenv shell`](https://github.com/go-nv/goenv/blob/master/COMMANDS.md#goenv-shell) command to set this environment
    variable in your current shell session.
 
-2. The application-specific `.go-version` file in the current
-   directory (if present). You can modify the current directory's
-   `.go-version` file with the [`goenv use`](https://github.com/go-nv/goenv/blob/master/COMMANDS.md#goenv-use)
-   command.
+2. Project files in the current directory, checked in this order:
+   `.go-version`, `.tool-versions` (asdf-compatible), then `go.mod`
+   (`toolchain` directive, or `go` directive if there is no toolchain).
+   You can write `.go-version` with `goenv use`.
 
-3. The first `.go-version` file found (if any) by searching each parent
-   directory, until reaching the root of your filesystem.
+3. If no enabled project file is found, the same search continues through
+   parent directories until reaching the root of your filesystem.
 
 4. The global `~/.goenv/version` file. You can modify this file using
    the [`goenv use --global`](https://github.com/go-nv/goenv/blob/master/COMMANDS.md#goenv-use) command. If the global version
@@ -98,6 +98,46 @@ reading it from the following sources, in this order:
    `PATH`.)
 
 **NOTE:** The precedence system allows you to work on multiple projects with different Go versions simultaneously. Each shell session or directory can have its own active version (via `goenv shell` or `.go-version` files), but only **one Go version is active** in any given context. For example, you can have Go 1.22.0 active in one terminal and Go 1.23.2 active in another terminal or project directory—the versions don't conflict because each context resolves to a single version through the precedence chain above.
+
+### Controlling Automatic Switching
+
+All project-file sources are enabled by default. To opt out of selection
+from `go.mod` without ignoring explicit project version files:
+
+```sh
+goenv auto off go.mod
+```
+
+Each source can be controlled independently:
+
+```sh
+goenv auto                                  # Show on/off status for each source
+goenv auto off .go-version .tool-versions    # Disable selected sources
+goenv auto off --all                        # Disable all project-file sources
+goenv auto on -a                            # Restore default automatic selection
+goenv auto on go.mod                        # Re-enable just go.mod
+goenv auto off                              # Open a selection menu
+```
+
+The menu shows current settings and preselects sources whose state would change.
+Use ↑/↓ or j/k to move, space to toggle, and `a` to toggle all sources.
+Press Enter to confirm the checked sources, or Esc/q to cancel without changes.
+For scripts and non-interactive terminals, specify source names or `--all`.
+
+Settings are saved in `$GOENV_ROOT/auto.json` (default `~/.goenv/auto.json`),
+persist across shells, and apply on the next version lookup without restarting
+your shell or running `rehash`. Toggling one source leaves the others unchanged.
+Disabled files are skipped in both the current directory and its parents.
+Project files are not modified or deleted.
+
+`GOENV_VERSION` (including `goenv shell`) always takes precedence. When all
+project sources are off, goenv uses that override, the global version, or system
+Go. `goenv use` and `goenv local` still write `.go-version`, but it will not
+select a version while that source is disabled. To keep automatic switching
+off, select a version with `goenv shell` or `goenv use --global`.
+
+This setting controls goenv's version selection, not the Go command's own
+`GOTOOLCHAIN` behavior, automatic installation, or explicit setup commands.
 
 ## Locating the Go Installation
 
