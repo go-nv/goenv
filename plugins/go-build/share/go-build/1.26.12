@@ -1,0 +1,18 @@
+install_darwin_64bit "Go Darwin 64bit 1.26.12" "go1.26.12.darwin-amd64.tar.gz#2fe7122cfcb50fd1e41e804402900c9ff142bd00aa9e4ffaa0de4f0340b0b5e6"
+
+install_darwin_arm "Go Darwin arm 1.26.12" "go1.26.12.darwin-arm64.tar.gz#8b4ad658d0e26c675a8ea1577dd19720e0abaa71d1b74745fb780e271889674d"
+
+install_bsd_32bit "Go Freebsd 32bit 1.26.12" "go1.26.12.freebsd-386.tar.gz#590f6893f6e5dd1ff38383c462675fb43083f1243eac26517126588d1c97987a"
+
+install_bsd_64bit "Go Freebsd 64bit 1.26.12" "go1.26.12.freebsd-amd64.tar.gz#4e2a73c377535e76c5ec9cb6c0f8876c702df77c71bd92572cd23e3104269403"
+
+install_bsd_arm "Go Freebsd arm 1.26.12" "go1.26.12.freebsd-arm64.tar.gz#4ac96a50e3430cd55e6b49e3b39d8e40db345566f14154d3348c509a82b8ee8e"
+
+install_linux_32bit "Go Linux 32bit 1.26.12" "go1.26.12.linux-386.tar.gz#27c90290e0dd678741bf3d517e2b7b846b1e4e1239dd6e58ac26064f7e93239a"
+
+install_linux_64bit "Go Linux 64bit 1.26.12" "go1.26.12.linux-amd64.tar.gz#625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f"
+
+install_linux_arm_64bit "Go Linux arm 64bit 1.26.12" "go1.26.12.linux-arm64.tar.gz#f9d17b1a3568a74cf5ff519f43de64dd6b90460fb0fc875324b3df8aba991428"
+
+install_linux_arm "Go Linux arm 1.26.12" "go1.26.12.linux-armv6l.tar.gz#b74cda955e76d84e418ab126fb8f2c4deeecb182230e36e5e33851d316d9f5b7"
+
