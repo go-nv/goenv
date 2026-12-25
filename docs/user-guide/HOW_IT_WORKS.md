@@ -84,8 +84,9 @@ reading it from the following sources, in this order:
    variable in your current shell session.
 
 2. Project files in the current directory, checked in this order:
-   `.go-version`, `.tool-versions` (asdf-compatible), then `go.mod`
-   (`toolchain` directive, or `go` directive if there is no toolchain).
+   `.go-version`, `.tool-versions` (asdf-compatible; skipped if it has no `go`
+   or `golang` line), then `go.mod` (`toolchain` directive, or `go` directive if
+   there is no toolchain).
    You can write `.go-version` with `goenv use`.
 
 3. If no enabled project file is found, the same search continues through
