@@ -87,3 +87,32 @@ func TestFindVersionFile_PWDFallbackToolVersions(t *testing.T) {
 		})
 	}
 }
+
+// .tool-versions is shared with other asdf tools, so one without a Go entry
+// must not hide the project's Go version.
+func TestGetCurrentVersion_ToolVersionsWithoutGo(t *testing.T) {
+	tests := []struct {
+		name, file, content, want string
+	}{
+		{"go.mod beside it", "child/go.mod", "module test\n\ngo 1.23.4\n", "1.23.4"},
+		{".go-version in parent", ".go-version", "1.22.5\n", "1.22.5"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			project := t.TempDir()
+			child := filepath.Join(project, "child")
+			require.NoError(t, os.Mkdir(child, 0755))
+			cfg := &config.Config{Root: t.TempDir(), CurrentDir: child}
+			require.NoError(t, os.WriteFile(cfg.GlobalVersionFile(), []byte("1.24.0\n"), 0600))
+			require.NoError(t, os.WriteFile(filepath.Join(child, config.ToolVersionsFileName), []byte("nodejs 22.11.0\n"), 0600))
+			versionFile := filepath.Join(project, tt.file)
+			require.NoError(t, os.WriteFile(versionFile, []byte(tt.content), 0600))
+
+			version, source, err := NewManager(cfg, &utils.GoenvEnvironment{Dir: child}).GetCurrentVersion()
+			require.NoError(t, err)
+			require.Equal(t, tt.want, version)
+			require.Equal(t, versionFile, source)
+		})
+	}
+}

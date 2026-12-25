@@ -45,7 +45,7 @@ func (m *Manager) UnsetLocalVersion() error {
 //
 // Search priority (first found wins):
 // 1. .go-version (goenv-specific)
-// 2. .tool-versions (asdf-compatible)
+// 2. .tool-versions (asdf-compatible), only if it has a go or golang entry
 // 3. go.mod (Go toolchain directive)
 //
 // Sources disabled by "goenv auto off" are skipped.
@@ -81,9 +81,17 @@ func (m *Manager) FindVersionFile(targetDir string) (string, error) {
 				if !settings.Enabled(name) {
 					continue
 				}
-				if path := filepath.Join(currentDir, name); utils.PathExists(path) {
-					return path
+				path := filepath.Join(currentDir, name)
+				if !utils.PathExists(path) {
+					continue
 				}
+				// .tool-versions is shared with other tools and may not name Go.
+				if name == config.ToolVersionsFileName {
+					if _, err := m.ReadVersionFile(path); err != nil {
+						continue
+					}
+				}
+				return path
 			}
 			parent := filepath.Dir(currentDir)
 			if parent == currentDir {
