@@ -7,12 +7,11 @@ on:
     branches:
       - master
       - main
-  # pull_request event is required only for autolabeler
+  # Preview release notes without writing a release on pull requests.
   pull_request:
     branches:
       - master
       - main
-    # Only following types are handled by the action, but one can default to all as well
     types:
       - opened
       - reopened
@@ -32,14 +31,13 @@ permissions:
 
 jobs:
   update_release_draft:
+    if: github.event_name != 'pull_request_target'
     permissions:
       # permissions required for triggering the dispatch workflow
       actions: write
       # write permission is required to create a github release
       contents: write
-      # write permission is required for autolabeler
-      # otherwise, read permission is required at least
-      pull-requests: write
+      pull-requests: read
     runs-on: ubuntu-latest
     steps:
       - name: Determine config file
@@ -56,6 +54,7 @@ jobs:
         # (Optional) specify config name to use, relative to .github/. Default: release-drafter.yml
         with:
           config-name: ${{ steps.config.outputs.config-name }}
+          dry-run: ${{ github.event_name == 'pull_request' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Dispatch Pre-Release Job
@@ -64,3 +63,14 @@ jobs:
         with:
           workflow: Pre Release
           token: ${{ secrets.GH_TOKEN }}
+
+  autolabel:
+    if: github.event_name == 'pull_request_target'
+    permissions:
+      contents: read
+      pull-requests: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: release-drafter/release-drafter/autolabeler@v8.0.0
+        with:
+          config-name: ${{ github.base_ref == 'main' && 'release-drafter-main.yml' || 'release-drafter.yml' }}
