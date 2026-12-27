@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-nv/goenv/internal/cmdtest"
 	"github.com/go-nv/goenv/internal/utils"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -624,5 +625,83 @@ func TestVSCodeSync_BackupCreatedWhenOutOfSync(t *testing.T) {
 		assert.Equal(t, expectedOldGoroot, backupSettings["go.goroot"], "Backup should contain old version")
 
 		t.Log("✓ Backup created when sync detects version mismatch")
+	}
+}
+
+func TestVSCodeInit_ExtensionsFile(t *testing.T) {
+	tests := []struct {
+		name     string
+		existing string // empty means no file
+		want     string // JSON; empty means the file must be left byte for byte
+		backup   bool
+		wantErr  bool
+	}{
+		{
+			name: "creates a missing file",
+			want: `{"recommendations": ["golang.go"]}`,
+		},
+		{
+			name: "keeps the other keys when adding golang.go",
+			existing: `{
+	// team list
+	"recommendations": ["hashicorp.terraform"],
+	"unwantedRecommendations": ["ms-vscode.go"],
+}`,
+			want: `{
+	"recommendations": ["hashicorp.terraform", "golang.go"],
+	"unwantedRecommendations": ["ms-vscode.go"]
+}`,
+			backup: true,
+		},
+		{
+			name: "leaves a file that already recommends the extension, in any case",
+			existing: `{
+	// team list
+	"recommendations": ["golang.Go"]
+}`,
+		},
+		{
+			name:     "does not replace a file it cannot parse",
+			existing: `{"recommendations": ["hashicorp.terraform"`,
+			wantErr:  true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, cleanup := cmdtest.SetupTestEnv(t)
+			defer cleanup()
+			cmdtest.CreateMockGoVersion(t, utils.GoenvEnvVarRoot.UnsafeValue(), "1.23.2")
+			t.Setenv(utils.GoenvEnvVarVersion.String(), "1.23.2")
+
+			extensionsFile := ".vscode/extensions.json"
+			if tt.existing != "" {
+				require.NoError(t, utils.EnsureDirWithContext(".vscode", "create test directory"))
+				testutil.WriteTestFile(t, extensionsFile, []byte(tt.existing), utils.PermFileDefault)
+			}
+
+			err := initializeVSCodeWorkspace(vscodeInitCmd)
+			if tt.wantErr {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+
+			got, err := os.ReadFile(extensionsFile)
+			require.NoError(t, err)
+			if tt.want == "" {
+				assert.Equal(t, tt.existing, string(got))
+			} else {
+				assert.JSONEq(t, tt.want, string(got))
+			}
+
+			backup, err := os.ReadFile(extensionsFile + ".bak")
+			if tt.backup {
+				require.NoError(t, err)
+				assert.Equal(t, tt.existing, string(backup))
+			} else {
+				assert.True(t, os.IsNotExist(err), "unexpected backup")
+			}
+		})
 	}
 }
