@@ -446,6 +446,20 @@ func TestGetCurrentVersionResolved_GoModForwardCompatibility(t *testing.T) {
 			shouldError:       false,
 		},
 		{
+			description:       "go.mod 1.28, installed 1.28rc1 - should use 1.28rc1 (1.28 is the language version)",
+			installedVersions: []string{"1.28rc1"},
+			goModVersion:      "1.28",
+			expectedVersion:   "1.28rc1",
+			shouldError:       false,
+		},
+		{
+			description:       "go.mod 1.28.0, installed 1.28rc1 - should error (rc1 is older than 1.28.0)",
+			installedVersions: []string{"1.28rc1"},
+			goModVersion:      "1.28.0",
+			expectedVersion:   "",
+			shouldError:       true,
+		},
+		{
 			description:       "go.mod 1.26.3, installed [1.27.5, 1.27rc3] - should use 1.27.5 (stable first)",
 			installedVersions: []string{"1.27.5", "1.27rc3"},
 			goModVersion:      "1.26.3",

@@ -264,7 +264,9 @@ func (m *Manager) findCompatibleVersion(spec string) string {
 	normalizedSpec := utils.NormalizeGoVersion(spec)
 	var compatible, prereleases []string
 	for _, v := range installed {
-		if utils.CompareGoVersions(utils.NormalizeGoVersion(v), normalizedSpec) < 0 {
+		// A spec without a patch is the language version, 1.28rc1 is new enough for go 1.28
+		if utils.CompareGoVersions(utils.NormalizeGoVersion(v), normalizedSpec) < 0 &&
+			utils.ExtractMajorMinor(v) != normalizedSpec {
 			continue
 		}
 		if version.IsPrerelease(v) {
