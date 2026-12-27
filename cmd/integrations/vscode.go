@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -547,35 +548,33 @@ func InitializeVSCodeWorkspaceWithVersion(cmd *cobra.Command, version string) er
 	}
 
 	// Generate and write extensions.json
-	// Read existing extensions if file exists
-	var recommendations []string
-	existingExtensions, err := vscode.ReadExistingExtensions(extensionsFile)
-	if err == nil {
-		// File exists - merge with existing recommendations
-		recommendations = existingExtensions.Recommendations
-	}
-
-	// Add golang.go if not already present
 	goExtension := "golang.go"
-	hasGoExtension := false
-	for _, rec := range recommendations {
-		if rec == goExtension {
-			hasGoExtension = true
-			break
+	existingExtensions, err := vscode.ReadExistingExtensions(extensionsFile)
+	switch {
+	case os.IsNotExist(err):
+		extensions := vscode.Extensions{Recommendations: []string{goExtension}}
+		if err := vscode.WriteJSONFile(extensionsFile, extensions); err != nil {
+			return errors.FailedTo("write extensions.json", err)
 		}
+		fmt.Fprintf(cmd.OutOrStdout(), "✓ Created %s\n", extensionsFile)
+	case err != nil:
+		return errors.FailedTo("read existing extensions", err)
+	case slices.ContainsFunc(existingExtensions.Recommendations, func(id string) bool {
+		return strings.EqualFold(id, goExtension) // VS Code ignores the case of extension IDs
+	}):
+		fmt.Fprintf(cmd.OutOrStdout(), "✓ %s already recommends %s\n", extensionsFile, goExtension)
+	default:
+		// Update only the recommendations: the file can hold other keys,
+		// such as unwantedRecommendations
+		if err := vscode.BackupFile(extensionsFile); err != nil {
+			return errors.FailedTo("create backup", err)
+		}
+		keysToUpdate := map[string]any{"recommendations": append(existingExtensions.Recommendations, goExtension)}
+		if err := vscode.UpdateJSONKeys(extensionsFile, keysToUpdate); err != nil {
+			return errors.FailedTo("update extensions.json", err)
+		}
+		fmt.Fprintf(cmd.OutOrStdout(), "✓ Updated %s\n", extensionsFile)
 	}
-	if !hasGoExtension {
-		recommendations = append(recommendations, goExtension)
-	}
-
-	extensions := vscode.Extensions{
-		Recommendations: recommendations,
-	}
-
-	if err := vscode.WriteJSONFile(extensionsFile, extensions); err != nil {
-		return errors.FailedTo("write extensions.json", err)
-	}
-	fmt.Fprintf(cmd.OutOrStdout(), "✓ Created/updated %s\n", extensionsFile)
 
 	// Print configuration summary
 	fmt.Fprintln(cmd.OutOrStdout())
