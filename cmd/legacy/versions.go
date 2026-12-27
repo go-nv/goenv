@@ -86,28 +86,6 @@ func simplifySource(source string, cfg *config.Config) string {
 	return source
 }
 
-// findLatestVersion finds the highest semantic version from a list of versions
-func findLatestVersion(versions []string) string {
-	if len(versions) == 0 {
-		return ""
-	}
-
-	latest := versions[0]
-	for _, v := range versions[1:] {
-		// Skip system and special versions
-		if v == manager.SystemVersion || latest == manager.SystemVersion {
-			continue
-		}
-
-		// Compare versions using semantic version logic
-		if utils.CompareGoVersions(v, latest) > 0 {
-			latest = v
-		}
-	}
-
-	return latest
-}
-
 func RunVersions(cmd *cobra.Command, args []string) error {
 	// Handle completion mode
 	if VersionsFlags.Complete {
@@ -272,7 +250,7 @@ func RunVersions(cmd *cobra.Command, args []string) error {
 	}
 
 	// Find the latest version (highest semantic version)
-	latestVersion := findLatestVersion(versions)
+	latestVersion := utils.LatestGoVersion(versions)
 
 	// Display installed versions
 	for _, version := range versions {

@@ -65,6 +65,15 @@ func TestUninstallCommand(t *testing.T) {
 			versionToCheck: "1.21.0",
 		},
 		{
+			name:           "partial version prefers the latest stable version",
+			args:           []string{"1"},
+			setupVersions:  []string{"1.26.12", "1.27.5", "1.28rc1"},
+			currentVersion: "1.26.12",
+			expectedOutput: "Successfully uninstalled Go 1.27.5",
+			shouldExist:    false,
+			versionToCheck: "1.27.5",
+		},
+		{
 			name:           "uninstall system version",
 			args:           []string{"system"},
 			setupVersions:  []string{"1.21.0"},

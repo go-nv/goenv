@@ -243,12 +243,5 @@ func SuggestGoVersionForTool(packagePath, toolVersion string, installedVersions 
 	}
 
 	// Return the latest compatible version
-	latest := compatible[0]
-	for _, version := range compatible[1:] {
-		if utils.CompareGoVersions(version, latest) > 0 {
-			latest = version
-		}
-	}
-
-	return latest, nil
+	return utils.LatestGoVersion(compatible), nil
 }

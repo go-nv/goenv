@@ -96,12 +96,13 @@ func runUninstall(cmd *cobra.Command, args []string) error {
 		// Multiple matches: prompt user (unless --yes is set)
 		ctx := cmdutil.NewInteractiveContext(cmd)
 		if ctx.AssumeYes || !ctx.IsInteractive() {
-			// Non-interactive or --yes: pick the latest (first in sorted list)
-			versionsToUninstall = []string{matchingVersions[0]}
+			// Non-interactive or --yes: pick the latest, a stable version if there is one
+			latest := utils.LatestGoVersion(matchingVersions)
+			versionsToUninstall = []string{latest}
 			fmt.Fprintf(cmd.OutOrStdout(), "%sResolved %s to %s (latest installed)\n",
 				utils.Emoji("🔍 "),
 				utils.Cyan(requestedVersion),
-				utils.Cyan(matchingVersions[0]))
+				utils.Cyan(latest))
 		} else {
 			// Interactive mode: show selection prompt
 			selected, err := promptVersionSelection(cmd, requestedVersion, matchingVersions)
