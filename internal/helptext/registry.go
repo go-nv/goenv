@@ -80,14 +80,7 @@ func getLatestInstalledVersion() string {
 		return ""
 	}
 
-	// Get latest version
-	latest := ""
-	for _, v := range installed {
-		if latest == "" || utils.CompareGoVersions(v, latest) > 0 {
-			latest = v
-		}
-	}
-	return latest
+	return utils.LatestGoVersion(installed)
 }
 
 // addVersionExamples adds version examples like bash does: (1.23.4)

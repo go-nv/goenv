@@ -42,11 +42,14 @@ func TestSortVersions(t *testing.T) {
 		{Version: "go1.21.0", Stable: true},
 		{Version: "go1.19.0", Stable: true},
 		{Version: "go1.21.5", Stable: true},
+		{Version: "go1.22rc1", Stable: false},
+		{Version: "go1.21rc2", Stable: false},
+		{Version: "go1.22rc2", Stable: false},
 	}
 
 	SortVersions(releases)
 
-	expected := []string{"go1.21.5", "go1.21.0", "go1.20.0", "go1.19.0"}
+	expected := []string{"go1.22rc2", "go1.22rc1", "go1.21.5", "go1.21.0", "go1.21rc2", "go1.20.0", "go1.19.0"}
 	for i, release := range releases {
 		assert.Equal(t, expected[i], release.Version, "After sorting, position : got , expected")
 	}
@@ -338,6 +341,40 @@ func TestFetchWithFallback_CacheFirstShortCircuit(t *testing.T) {
 	assert.Equal(t, 0, hits, "Expected no network requests when cache is fresh")
 	require.Len(t, got, 1, "Expected cached releases")
 	assert.Equal(t, "go1.99.0", got[0].Version, "Expected cached version")
+}
+
+// TestFetchAllVersions_PrereleaseInCache verifies that a pre-release newer than the
+// latest stable version does not make the quick freshness check refetch everything.
+func TestFetchAllVersions_PrereleaseInCache(t *testing.T) {
+	t.Setenv(utils.GoenvEnvVarOffline.String(), "")
+
+	var fullFetches int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		releases := []GoRelease{{Version: "go1.27.5", Stable: true}}
+		if r.URL.Query().Get("include") == "all" {
+			fullFetches++
+			releases = append(releases, GoRelease{Version: "go1.28rc1"})
+		}
+		_ = json.NewEncoder(w).Encode(releases)
+	}))
+	defer server.Close()
+
+	tmpDir := t.TempDir()
+	fetcher := NewFetcherWithCache(tmpDir)
+	fetcher.baseURL = server.URL + "/"
+
+	cache := VersionCache{
+		Versions:  []string{"go1.28rc1", "go1.27.5"},
+		UpdatedAt: time.Now().Add(-24 * time.Hour),
+	}
+	data, err := json.Marshal(cache)
+	require.NoError(t, err)
+	testutil.WriteTestFile(t, filepath.Join(tmpDir, "versions-cache.json"), data, utils.PermFileSecure)
+
+	versions, err := fetcher.FetchAllVersions()
+	require.NoError(t, err)
+	assert.Equal(t, []string{"go1.28rc1", "go1.27.5"}, versions)
+	assert.Equal(t, 0, fullFetches, "Expected the cached list to be used")
 }
 
 // TestFetchWithFallback_TTLZeroDisablesShortCircuit verifies that setting

@@ -370,19 +370,21 @@ func (f *Fetcher) loadCachedVersions() ([]string, error) {
 			return cache.Versions, nil
 		}
 
-		// Check if our cached latest version matches API latest
+		// Check if our cached latest version matches API latest.
+		// The quick check lists stable versions only, the cache may start with a newer pre-release.
 		if len(latestReleases) > 0 && len(cache.Versions) > 0 {
-			if latestReleases[0].Version == cache.Versions[0] {
+			cachedLatest := utils.LatestGoVersion(cache.Versions)
+			if latestReleases[0].Version == cachedLatest {
 				// Cache is still current!
 				if f.debug {
-					fmt.Printf("Debug: Cache is current (latest: %s)\n", cache.Versions[0])
+					fmt.Printf("Debug: Cache is current (latest: %s)\n", cachedLatest)
 				}
 				return cache.Versions, nil
 			}
 			// New version detected, force full refresh
 			if f.debug {
 				fmt.Printf("Debug: New version detected (cached: %s, latest: %s), forcing full refresh\n",
-					cache.Versions[0], latestReleases[0].Version)
+					cachedLatest, latestReleases[0].Version)
 			}
 			return nil, fmt.Errorf("new version detected, need full refresh")
 		}

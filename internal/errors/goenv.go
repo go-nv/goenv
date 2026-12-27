@@ -49,13 +49,7 @@ func VersionNotInstalledDetailed(version, source string, installedVersions []str
 
 	// Get latest installed version if available
 	if len(installedVersions) > 0 {
-		// Find the latest installed version
-		latestInstalled := ""
-		for _, v := range installedVersions {
-			if latestInstalled == "" || utils.CompareGoVersions(v, latestInstalled) > 0 {
-				latestInstalled = v
-			}
-		}
+		latestInstalled := utils.LatestGoVersion(installedVersions)
 		if latestInstalled != "" {
 			sb.WriteString(fmt.Sprintf("  goenv local %s          # Use %s in this directory\n", latestInstalled, latestInstalled))
 		}

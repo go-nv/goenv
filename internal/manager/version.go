@@ -12,6 +12,7 @@ import (
 	"github.com/go-nv/goenv/internal/config"
 	"github.com/go-nv/goenv/internal/pathutil"
 	"github.com/go-nv/goenv/internal/utils"
+	"github.com/go-nv/goenv/internal/version"
 )
 
 // SystemVersion is the special version name that refers to the system-installed Go
@@ -261,13 +262,22 @@ func (m *Manager) findCompatibleVersion(spec string) string {
 	}
 
 	normalizedSpec := utils.NormalizeGoVersion(spec)
-	var compatible []string
+	var compatible, prereleases []string
 	for _, v := range installed {
-		if utils.CompareGoVersions(utils.NormalizeGoVersion(v), normalizedSpec) >= 0 {
+		if utils.CompareGoVersions(utils.NormalizeGoVersion(v), normalizedSpec) < 0 {
+			continue
+		}
+		if version.IsPrerelease(v) {
+			prereleases = append(prereleases, v)
+		} else {
 			compatible = append(compatible, v)
 		}
 	}
 
+	// A pre-release is used only if no stable version is new enough
+	if len(compatible) == 0 {
+		compatible = prereleases
+	}
 	if len(compatible) == 0 {
 		return ""
 	}
@@ -635,7 +645,7 @@ func (m *Manager) ResolveVersionSpec(spec string) (string, error) {
 	}
 
 	if spec == LatestVersion {
-		resolved := maxVersion(installed)
+		resolved := utils.LatestGoVersion(installed)
 		if resolved == "" {
 			return "", fmt.Errorf("goenv: version 'latest' not installed")
 		}
@@ -659,7 +669,7 @@ func (m *Manager) ResolveVersionSpec(spec string) (string, error) {
 			return len(parts) > 0 && parts[0] == specParts[0]
 		})
 		if len(majorMatches) > 0 {
-			return maxVersion(majorMatches), nil
+			return utils.LatestGoVersion(majorMatches), nil
 		}
 
 		// Fallback to matching minor version anywhere
@@ -668,7 +678,7 @@ func (m *Manager) ResolveVersionSpec(spec string) (string, error) {
 			return len(parts) > 1 && parts[1] == specParts[0]
 		})
 		if len(minorMatches) > 0 {
-			return maxVersion(minorMatches), nil
+			return utils.LatestGoVersion(minorMatches), nil
 		}
 	} else {
 		// Match prefix for major.minor (or longer) specs
@@ -678,7 +688,7 @@ func (m *Manager) ResolveVersionSpec(spec string) (string, error) {
 			return trimmed == trimmedSpec || strings.HasPrefix(trimmed, prefix)
 		})
 		if len(prefixMatches) > 0 {
-			return maxVersion(prefixMatches), nil
+			return utils.LatestGoVersion(prefixMatches), nil
 		}
 	}
 
@@ -789,20 +799,6 @@ func filterVersions(versions []string, predicate func(string) bool) []string {
 		}
 	}
 	return filtered
-}
-
-func maxVersion(versions []string) string {
-	if len(versions) == 0 {
-		return ""
-	}
-
-	max := versions[0]
-	for _, v := range versions[1:] {
-		if utils.CompareGoVersions(v, max) > 0 {
-			max = v
-		}
-	}
-	return max
 }
 
 // HasSystemGo checks if system Go is available in PATH

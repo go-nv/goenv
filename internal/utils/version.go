@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 )
@@ -12,12 +13,12 @@ import (
 //   - Version prefixes (e.g., "go1.21.0" vs "1.21.0")
 //   - Semantic versioning (e.g., "1.21.0" vs "1.20.5")
 //   - Pre-release versions (e.g., "1.22beta1" vs "1.21.5")
-//   - Release candidates (e.g., "1.22rc1" vs "1.22beta1")
+//   - Release candidates (e.g., "1.22rc2" vs "1.22rc1")
 //
 // Comparison rules:
 //   - Stable versions > pre-release versions (1.22.0 > 1.22rc1 > 1.22beta1)
 //   - RC versions > beta versions (1.22rc1 > 1.22beta1)
-//   - Numeric comparison for version parts (1.21.5 > 1.21.0)
+//   - Numeric comparison for version parts comes first (1.22rc1 > 1.21.5 > 1.21.0)
 func CompareGoVersions(v1, v2 string) int {
 	// Remove "go" prefix if present
 	v1 = strings.TrimPrefix(v1, "go")
@@ -27,64 +28,58 @@ func CompareGoVersions(v1, v2 string) int {
 	parts1 := strings.Split(v1, ".")
 	parts2 := strings.Split(v2, ".")
 
-	// Compare each part
-	maxLen := len(parts1)
-	if len(parts2) > maxLen {
-		maxLen = len(parts2)
-	}
-
-	for i := 0; i < maxLen; i++ {
-		var p1, p2 string
+	// The numbers decide first, so 1.22rc1 is newer than 1.21.5
+	for i := 0; i < max(len(parts1), len(parts2)); i++ {
+		var n1, n2 int
 		if i < len(parts1) {
-			p1 = parts1[i]
-		} else {
-			p1 = "0"
+			fmt.Sscanf(parts1[i], "%d", &n1)
 		}
 		if i < len(parts2) {
-			p2 = parts2[i]
-		} else {
-			p2 = "0"
+			fmt.Sscanf(parts2[i], "%d", &n2)
 		}
-
-		// Handle special suffixes like "beta", "rc", "alpha"
-		p1HasPre := strings.Contains(p1, "beta") || strings.Contains(p1, "rc") || strings.Contains(p1, "alpha")
-		p2HasPre := strings.Contains(p2, "beta") || strings.Contains(p2, "rc") || strings.Contains(p2, "alpha")
-
-		if p1HasPre && !p2HasPre {
-			return -1 // stable version is greater than beta/rc
-		} else if !p1HasPre && p2HasPre {
-			return 1 // stable version is greater than beta/rc
-		} else if p1HasPre && p2HasPre {
-			// Both have pre-release, rc > beta > alpha
-			p1IsRC := strings.Contains(p1, "rc")
-			p2IsRC := strings.Contains(p2, "rc")
-			p1IsBeta := strings.Contains(p1, "beta")
-			p2IsBeta := strings.Contains(p2, "beta")
-
-			if p1IsRC && !p2IsRC {
-				return 1 // rc > beta/alpha
-			} else if !p1IsRC && p2IsRC {
-				return -1 // rc > beta/alpha
-			} else if p1IsBeta && !p2IsBeta && !p2IsRC {
-				return 1 // beta > alpha
-			} else if !p1IsBeta && p2IsBeta && !p1IsRC {
-				return -1 // beta > alpha
-			}
-		}
-
-		// Convert to integers for numeric comparison
-		var n1, n2 int
-		fmt.Sscanf(p1, "%d", &n1)
-		fmt.Sscanf(p2, "%d", &n2)
-
-		if n1 > n2 {
-			return 1
-		} else if n1 < n2 {
-			return -1
+		if c := cmp.Compare(n1, n2); c != 0 {
+			return c
 		}
 	}
 
-	return 0
+	// Same numbers: alpha < beta < rc < stable, then rc1 < rc2
+	stage1, number1 := parsePrerelease(v1)
+	stage2, number2 := parsePrerelease(v2)
+	return cmp.Or(cmp.Compare(stage1, stage2), cmp.Compare(number1, number2))
+}
+
+// stableStage is the stage of a version without a pre-release suffix
+const stableStage = 3
+
+// parsePrerelease returns the stage of a version (0 alpha, 1 beta, 2 rc, 3 stable)
+// and the number of the pre-release.
+// Examples: "1.22rc2" -> (2, 2), "1.22beta1" -> (1, 1), "1.22.0" -> (3, 0)
+func parsePrerelease(version string) (stage, number int) {
+	for i, name := range []string{"alpha", "beta", "rc"} {
+		if _, rest, found := strings.Cut(version, name); found {
+			fmt.Sscanf(rest, "%d", &number)
+			return i, number
+		}
+	}
+	return stableStage, 0
+}
+
+// LatestGoVersion returns the newest stable version in the list, or the newest
+// pre-release if the list has no stable version. It returns "" for an empty list.
+func LatestGoVersion(versions []string) string {
+	var latestStable, latest string
+	for _, v := range versions {
+		if latest == "" || CompareGoVersions(v, latest) > 0 {
+			latest = v
+		}
+		if stage, _ := parsePrerelease(v); stage != stableStage {
+			continue
+		}
+		if latestStable == "" || CompareGoVersions(v, latestStable) > 0 {
+			latestStable = v
+		}
+	}
+	return cmp.Or(latestStable, latest)
 }
 
 // ExtractMajorMinor extracts the major.minor version from a version string
