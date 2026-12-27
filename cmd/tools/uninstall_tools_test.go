@@ -49,6 +49,7 @@ func isolateHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)        // Unix
 	t.Setenv("USERPROFILE", home) // Windows
+	testutil.DisableGoTelemetry(t, home)
 }
 
 func TestFindToolBinaries(t *testing.T) {
