@@ -315,8 +315,9 @@ func RunVersions(cmd *cobra.Command, args []string) error {
 				targetVersion := aliases[name]
 				prefix := "  "
 
-				// Check if this alias points to the current version (the target can be partial too)
-				resolvedTarget, err := mgr.ResolveVersionSpec(targetVersion)
+				// Check if this alias points to the current version (the target can be partial too).
+				// Resolve the name, an alias is only followed once.
+				resolvedTarget, err := mgr.ResolveVersionSpec(name)
 				if err != nil {
 					resolvedTarget = targetVersion
 				}

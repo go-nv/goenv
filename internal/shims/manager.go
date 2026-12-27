@@ -136,8 +136,8 @@ func (s *ShimManager) WhichBinary(command string) (string, error) {
 	}
 
 	if version == manager.SystemVersion {
-		// Use system binary
-		return command, nil
+		// Not in a goenv directory, the caller searches PATH
+		return "", fmt.Errorf("goenv: '%s' is not managed by goenv, the system version is set", command)
 	}
 
 	// Use resolver to find the binary (passes source to determine if host bin should be checked)

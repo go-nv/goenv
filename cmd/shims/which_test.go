@@ -261,3 +261,43 @@ func TestWhichUsesResolvedVersion(t *testing.T) {
 		})
 	}
 }
+
+// The system version is not in a goenv directory, which has to search PATH.
+func TestWhichSystemVersion(t *testing.T) {
+	for _, version := range []string{"system", "sys"} {
+		t.Run(version, func(t *testing.T) {
+			testRoot, cleanup := cmdtest.SetupTestEnv(t)
+			defer cleanup()
+
+			whichFlags.complete = false
+
+			cmdtest.CreateTestVersion(t, testRoot, "1.22.10")
+			cmdtest.CreateTestAlias(t, testRoot, "sys", "system")
+			t.Setenv(utils.GoenvEnvVarVersion.String(), version)
+
+			shimsDir := filepath.Join(testRoot, "shims")
+			systemDir := filepath.Join(t.TempDir(), "system-bin")
+			cmdtest.CreateToolExecutable(t, shimsDir, "gopls")
+			cmdtest.CreateToolExecutable(t, shimsDir, "staticcheck")
+			cmdtest.CreateToolExecutable(t, systemDir, "gopls")
+			t.Setenv(utils.EnvVarPath, shimsDir+string(os.PathListSeparator)+systemDir)
+
+			run := func(command string) (string, error) {
+				cmd := &cobra.Command{Use: "which", RunE: runWhich}
+				output := &strings.Builder{}
+				cmd.SetOut(output)
+				cmd.SetErr(&strings.Builder{})
+				cmd.SetArgs([]string{command})
+				err := cmd.Execute()
+				return strings.TrimSpace(output.String()), err
+			}
+
+			got, err := run("gopls")
+			assert.NoError(t, err)
+			assert.Equal(t, systemDir, filepath.Dir(got))
+
+			_, err = run("staticcheck")
+			assert.ErrorContains(t, err, "'staticcheck' command not found")
+		})
+	}
+}

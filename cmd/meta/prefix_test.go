@@ -233,6 +233,30 @@ func TestPrefixCommand(t *testing.T) {
 	}
 }
 
+// An alias is followed once, also when its target is the name of another alias.
+func TestPrefixAliasNamedLikeVersion(t *testing.T) {
+	testRoot, cleanup := cmdtest.SetupTestEnv(t)
+	defer cleanup()
+
+	PrefixFlags.Complete = false
+
+	cmdtest.CreateTestVersion(t, testRoot, "1.22.10")
+	cmdtest.CreateTestVersion(t, testRoot, "1.23.1")
+	cmdtest.CreateTestAlias(t, testRoot, "work", "1.22.10")
+	cmdtest.CreateTestAlias(t, testRoot, "1.22.10", "1.23.1")
+	t.Setenv(utils.GoenvEnvVarVersion.String(), "work")
+
+	for _, args := range [][]string{{}, {"work"}} {
+		cmd := &cobra.Command{Use: "prefix", RunE: RunPrefix}
+		output := &strings.Builder{}
+		cmd.SetOut(output)
+		cmd.SetArgs(args)
+
+		assert.NoError(t, cmd.Execute())
+		assert.Equal(t, "1.22.10", filepath.Base(strings.TrimSpace(output.String())), "args: %v", args)
+	}
+}
+
 func TestPrefixCompletion(t *testing.T) {
 	testRoot, cleanup := cmdtest.SetupTestEnv(t)
 	defer cleanup()

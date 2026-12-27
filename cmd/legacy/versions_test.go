@@ -370,6 +370,34 @@ func TestVersionsMarksResolvedVersion(t *testing.T) {
 	}
 }
 
+// An alias is followed once, also when its target is the name of another alias.
+func TestVersionsMarksAliasNamedLikeVersion(t *testing.T) {
+	testRoot, cleanup := cmdtest.SetupTestEnv(t)
+	defer cleanup()
+
+	VersionsFlags.Bare = false
+	VersionsFlags.SkipAliases = false
+	VersionsFlags.Complete = false
+	VersionsFlags.Json = false
+
+	cmdtest.CreateTestVersion(t, testRoot, "1.22.10")
+	cmdtest.CreateTestVersion(t, testRoot, "1.23.1")
+	cmdtest.CreateTestAlias(t, testRoot, "work", "1.22.10")
+	cmdtest.CreateTestAlias(t, testRoot, "1.22.10", "1.23.1")
+	t.Setenv(utils.GoenvEnvVarVersion.String(), "work")
+
+	cmd := &cobra.Command{Use: "versions", RunE: RunVersions}
+	output := &strings.Builder{}
+	cmd.SetOut(output)
+	cmd.SetErr(&strings.Builder{})
+	cmd.SetArgs([]string{})
+	require.NoError(t, cmd.Execute())
+
+	assert.Contains(t, output.String(), "* 1.22.10 (set by")
+	assert.Contains(t, output.String(), "* work -> 1.22.10")
+	assert.Contains(t, output.String(), "  1.22.10 -> 1.23.1")
+}
+
 func TestVersionsNoVersionsInstalled(t *testing.T) {
 	// Skip this test if system Go is available
 	// This test specifically checks the error case when NO Go is available at all
