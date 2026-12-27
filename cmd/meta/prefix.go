@@ -59,10 +59,14 @@ func RunPrefix(cmd *cobra.Command, args []string) error {
 		// Version specified as argument
 		version = args[0]
 	} else {
-		// Use current version
-		currentVersion, versionSource, err := mgr.GetCurrentVersion()
+		// Use current version with resolution (e.g., "1.25" → "1.25.4")
+		currentVersion, versionSpec, versionSource, err := mgr.GetCurrentVersionResolved()
 		if err != nil {
-			return fmt.Errorf("no version specified and no current version set")
+			if versionSpec == "" {
+				return fmt.Errorf("no version specified and no current version set")
+			}
+			// Not installed, the error below names the requested version
+			currentVersion = versionSpec
 		}
 		version = currentVersion
 		source = versionSource

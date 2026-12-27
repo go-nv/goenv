@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-nv/goenv/internal/cmdtest"
 	"github.com/go-nv/goenv/internal/utils"
+	"github.com/go-nv/goenv/testing/testutil"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 )
@@ -169,6 +170,94 @@ func TestWhichCommand(t *testing.T) {
 			} else {
 				assert.Equal(t, tt.expectedOutput, got)
 			}
+		})
+	}
+}
+
+// which has to look in the same version that exec runs, also when the version
+// file names a partial version or go.mod only asks for a minimum.
+func TestWhichUsesResolvedVersion(t *testing.T) {
+	tests := []struct {
+		name           string
+		file           string
+		content        string
+		command        string
+		expectedOutput string
+		expectedError  string
+	}{
+		{
+			name:           "go with a partial version",
+			file:           ".go-version",
+			content:        "1.22\n",
+			command:        "go",
+			expectedOutput: "/versions/1.22.10/bin/go",
+		},
+		{
+			name:           "tool from GOPATH with a partial version",
+			file:           ".go-version",
+			content:        "1.22\n",
+			command:        "gopls",
+			expectedOutput: "/versions/1.22.10/gopath/bin/gopls",
+		},
+		{
+			name:           "go with a newer patch than in go.mod",
+			file:           "go.mod",
+			content:        "module test\n\ngo 1.22.9\n",
+			command:        "go",
+			expectedOutput: "/versions/1.22.10/bin/go",
+		},
+		{
+			name:           "tool from GOPATH with a newer patch than in go.mod",
+			file:           "go.mod",
+			content:        "module test\n\ngo 1.22.9\n",
+			command:        "gopls",
+			expectedOutput: "/versions/1.22.10/gopath/bin/gopls",
+		},
+		{
+			name:          "missing tool with a newer patch than in go.mod",
+			file:          "go.mod",
+			content:       "module test\n\ngo 1.22.9\n",
+			command:       "staticcheck",
+			expectedError: "'staticcheck' command not found",
+		},
+		{
+			name:          "no installed version is new enough for go.mod",
+			file:          "go.mod",
+			content:       "module test\n\ngo 1.24.0\n",
+			command:       "go",
+			expectedError: "'1.24.0' is not installed",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			testRoot, cleanup := cmdtest.SetupTestEnv(t)
+			defer cleanup()
+
+			whichFlags.complete = false
+
+			for _, version := range []string{"1.22.2", "1.22.10", "1.23.1"} {
+				cmdtest.CreateTestVersion(t, testRoot, version)
+				cmdtest.CreateToolExecutable(t, filepath.Join(testRoot, "versions", version, "gopath", "bin"), "gopls")
+			}
+
+			// SetupTestEnv has changed to an empty home directory
+			testutil.WriteTestFile(t, tt.file, []byte(tt.content), utils.PermFileDefault)
+
+			cmd := &cobra.Command{Use: "which", RunE: runWhich}
+			output := &strings.Builder{}
+			cmd.SetOut(output)
+			cmd.SetErr(&strings.Builder{})
+			cmd.SetArgs([]string{tt.command})
+
+			err := cmd.Execute()
+
+			if tt.expectedError != "" {
+				assert.ErrorContains(t, err, tt.expectedError)
+				return
+			}
+			assert.NoError(t, err)
+			assert.Contains(t, filepath.ToSlash(output.String()), tt.expectedOutput)
 		})
 	}
 }

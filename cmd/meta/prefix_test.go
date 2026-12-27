@@ -20,6 +20,7 @@ func TestPrefixCommand(t *testing.T) {
 		args           []string
 		setupVersions  []string
 		localVersion   string
+		goModVersion   string
 		envVersion     string
 		setupSystemGo  bool
 		expectedOutput string
@@ -55,6 +56,19 @@ func TestPrefixCommand(t *testing.T) {
 			name:          "fails when local version not installed",
 			localVersion:  "1.2.3",
 			expectedError: "is not installed",
+		},
+		{
+			name:           "returns newer installed version when go.mod asks for a minimum",
+			setupVersions:  []string{"1.2.1", "1.2.5"},
+			goModVersion:   "1.2.3",
+			checkPrefix:    true,
+			expectedOutput: "/versions/1.2.5",
+		},
+		{
+			name:          "fails when no installed version is new enough for go.mod",
+			setupVersions: []string{"1.2.1"},
+			goModVersion:  "1.2.3",
+			expectedError: "'1.2.3' is not installed",
 		},
 		{
 			name:          "version from argument takes priority over GOENV_VERSION",
@@ -157,6 +171,11 @@ func TestPrefixCommand(t *testing.T) {
 				oldDir, _ := os.Getwd()
 				defer os.Chdir(oldDir)
 				os.Chdir(testRoot)
+			}
+
+			// Create go.mod in the current directory if specified
+			if tt.goModVersion != "" {
+				testutil.WriteTestFile(t, "go.mod", []byte("module test\n\ngo "+tt.goModVersion+"\n"), utils.PermFileDefault)
 			}
 
 			// Set environment version if specified
