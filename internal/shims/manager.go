@@ -125,15 +125,19 @@ func (s *ShimManager) ListShims() ([]string, error) {
 func (s *ShimManager) WhichBinary(command string) (string, error) {
 	mgr := manager.NewManager(s.config, s.env)
 
-	// Get current version and its source
-	version, source, err := mgr.GetCurrentVersion()
+	// Get current version with resolution (e.g., "1.25" → "1.25.4") and its source
+	version, versionSpec, source, err := mgr.GetCurrentVersionResolved()
 	if err != nil {
-		return "", fmt.Errorf("no version set: %w", err)
+		if versionSpec == "" {
+			return "", fmt.Errorf("no version set: %w", err)
+		}
+		// Not installed, or several versions separated by ':'
+		version = versionSpec
 	}
 
 	if version == manager.SystemVersion {
-		// Use system binary
-		return command, nil
+		// Not in a goenv directory, the caller searches PATH
+		return "", fmt.Errorf("goenv: '%s' is not managed by goenv, the system version is set", command)
 	}
 
 	// Use resolver to find the binary (passes source to determine if host bin should be checked)

@@ -296,6 +296,108 @@ func TestVersionsWithLocalVersion(t *testing.T) {
 	assert.False(t, !strings.HasPrefix(normalizedLine, expectedPrefix) || !strings.Contains(normalizedLine, expectedContains) || !strings.HasSuffix(normalizedLine, expectedSuffix), "Line : expected to match '* 1.22.2 (set by .../.go-version) [latest]'")
 }
 
+// The version that is really used gets the mark, also when the version file
+// names a partial version or go.mod only asks for a minimum.
+func TestVersionsMarksResolvedVersion(t *testing.T) {
+	tests := []struct {
+		name          string
+		file          string
+		content       string
+		expectedMarks []string
+	}{
+		{
+			name:          "partial version",
+			file:          ".go-version",
+			content:       "1.22\n",
+			expectedMarks: []string{"* 1.22.10 (set by", "* work -> 1.22"},
+		},
+		{
+			name:          "newer patch than in go.mod",
+			file:          "go.mod",
+			content:       "module test\n\ngo 1.22.9\n",
+			expectedMarks: []string{"* 1.22.10 (set by", "* work -> 1.22"},
+		},
+		{
+			name:          "latest",
+			file:          ".go-version",
+			content:       "latest\n",
+			expectedMarks: []string{"* 1.23.1 (set by"},
+		},
+		{
+			name:          "version that is not installed",
+			file:          ".go-version",
+			content:       "1.24.0\n",
+			expectedMarks: nil,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			testRoot, cleanup := cmdtest.SetupTestEnv(t)
+			defer cleanup()
+
+			VersionsFlags.Bare = false
+			VersionsFlags.SkipAliases = false
+			VersionsFlags.Complete = false
+			VersionsFlags.Json = false
+
+			for _, version := range []string{"1.22.2", "1.22.10", "1.23.1"} {
+				cmdtest.CreateTestVersion(t, testRoot, version)
+			}
+			cmdtest.CreateTestAlias(t, testRoot, "work", "1.22")
+
+			// SetupTestEnv has changed to an empty home directory
+			testutil.WriteTestFile(t, tt.file, []byte(tt.content), utils.PermFileDefault)
+
+			cmd := &cobra.Command{Use: "versions", RunE: RunVersions}
+			output := &strings.Builder{}
+			cmd.SetOut(output)
+			cmd.SetErr(&strings.Builder{})
+			cmd.SetArgs([]string{})
+			require.NoError(t, cmd.Execute())
+
+			var marks []string
+			for _, line := range strings.Split(output.String(), "\n") {
+				if strings.HasPrefix(line, "* ") {
+					marks = append(marks, line)
+				}
+			}
+			require.Len(t, marks, len(tt.expectedMarks), "Output: %s", output.String())
+			for i, mark := range marks {
+				assert.True(t, strings.HasPrefix(mark, tt.expectedMarks[i]), "expected %q, got %q", tt.expectedMarks[i], mark)
+			}
+		})
+	}
+}
+
+// An alias is followed once, also when its target is the name of another alias.
+func TestVersionsMarksAliasNamedLikeVersion(t *testing.T) {
+	testRoot, cleanup := cmdtest.SetupTestEnv(t)
+	defer cleanup()
+
+	VersionsFlags.Bare = false
+	VersionsFlags.SkipAliases = false
+	VersionsFlags.Complete = false
+	VersionsFlags.Json = false
+
+	cmdtest.CreateTestVersion(t, testRoot, "1.22.10")
+	cmdtest.CreateTestVersion(t, testRoot, "1.23.1")
+	cmdtest.CreateTestAlias(t, testRoot, "work", "1.22.10")
+	cmdtest.CreateTestAlias(t, testRoot, "1.22.10", "1.23.1")
+	t.Setenv(utils.GoenvEnvVarVersion.String(), "work")
+
+	cmd := &cobra.Command{Use: "versions", RunE: RunVersions}
+	output := &strings.Builder{}
+	cmd.SetOut(output)
+	cmd.SetErr(&strings.Builder{})
+	cmd.SetArgs([]string{})
+	require.NoError(t, cmd.Execute())
+
+	assert.Contains(t, output.String(), "* 1.22.10 (set by")
+	assert.Contains(t, output.String(), "* work -> 1.22.10")
+	assert.Contains(t, output.String(), "  1.22.10 -> 1.23.1")
+}
+
 func TestVersionsNoVersionsInstalled(t *testing.T) {
 	// Skip this test if system Go is available
 	// This test specifically checks the error case when NO Go is available at all

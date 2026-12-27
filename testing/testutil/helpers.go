@@ -4,6 +4,7 @@ package testutil
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -32,6 +33,30 @@ func WriteTestFile(tb testing.TB, path string, content []byte, perm os.FileMode,
 			tb.Fatalf("Failed to write test file %s: %v", path, err)
 		}
 	}
+}
+
+// DisableGoTelemetry turns Go telemetry off for the go commands that a test runs
+// with home as its home directory. Call it after HOME is set.
+//
+// Without this, a go command can leave a background process behind that still
+// writes to the telemetry directory in home. If home is a t.TempDir(), new files
+// can appear while it is being removed, and the test fails at random with
+// "TempDir RemoveAll cleanup: ... directory not empty".
+//
+// Nothing is written if the configuration directory is not in home, as with
+// XDG_CONFIG_HOME on Linux and AppData on Windows. That one is not temporary and
+// belongs to the developer.
+func DisableGoTelemetry(tb testing.TB, home string) {
+	tb.Helper()
+	configDir, err := os.UserConfigDir()
+	if err != nil || !strings.HasPrefix(configDir, home+string(filepath.Separator)) {
+		return
+	}
+	dir := filepath.Join(configDir, "go", "telemetry")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		tb.Fatalf("Failed to create the telemetry directory: %v", err)
+	}
+	WriteTestFile(tb, filepath.Join(dir, "mode"), []byte("off"), 0o644)
 }
 
 // StripDeprecationWarning removes deprecation warnings from command output.

@@ -267,8 +267,10 @@ func runWhence(cmd *cobra.Command, args []string) error {
 // runWhichManual implements which command logic manually for testing/fallback
 func runWhichManual(cmd *cobra.Command, commandName string, cfg *config.Config, mgr *manager.Manager) error {
 	// Get current version(s)
-	versionSpec, source, err := mgr.GetCurrentVersion()
-	if err != nil {
+	resolvedVersion, versionSpec, source, err := mgr.GetCurrentVersionResolved()
+	if err == nil {
+		versionSpec = resolvedVersion
+	} else if versionSpec == "" {
 		// Check if any versions are installed
 		installedVersions, _ := mgr.ListInstalledVersions()
 		if len(installedVersions) == 0 {

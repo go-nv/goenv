@@ -175,11 +175,11 @@ func RunVersions(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	// Get current version to highlight it
-	currentVersion, source, err := mgr.GetCurrentVersion()
+	// Get current version with resolution (e.g., "1.25" → "1.25.4") to highlight it
+	currentVersion, versionSpec, source, err := mgr.GetCurrentVersionResolved()
 	if err != nil {
-		// If no version is set, default to empty (no highlighting)
-		currentVersion = ""
+		// Not installed, or empty if no version is set (no highlighting)
+		currentVersion = versionSpec
 	}
 
 	// Handle JSON output
@@ -315,8 +315,13 @@ func RunVersions(cmd *cobra.Command, args []string) error {
 				targetVersion := aliases[name]
 				prefix := "  "
 
-				// Check if this alias points to the current version
-				if targetVersion == currentVersion {
+				// Check if this alias points to the current version (the target can be partial too).
+				// Resolve the name, an alias is only followed once.
+				resolvedTarget, err := mgr.ResolveVersionSpec(name)
+				if err != nil {
+					resolvedTarget = targetVersion
+				}
+				if resolvedTarget == currentVersion {
 					prefix = "* "
 				}
 
@@ -362,7 +367,7 @@ func runVersionsWithUsage(cmd *cobra.Command, mgr *manager.Manager, cfg *config.
 	}
 
 	// Get current version for highlighting
-	currentVersion, _, _ := mgr.GetCurrentVersion()
+	currentVersion, _, _, _ := mgr.GetCurrentVersionResolved()
 
 	// Display versions with usage
 	fmt.Fprintf(cmd.OutOrStdout(), "%sInstalled versions:\n", utils.Emoji("📊 "))

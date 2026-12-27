@@ -556,6 +556,7 @@ func isolateHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)        // Unix
 	t.Setenv("USERPROFILE", home) // Windows
+	testutil.DisableGoTelemetry(t, home)
 }
 
 // TestToolBinDirs_AreVersionScoped guards against a false positive: reporting a
